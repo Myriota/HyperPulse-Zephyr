@@ -41,6 +41,9 @@ int main(void)
 		return 0;
 	}
 
+	// Print useful infomation
+	modem_print_iccid();
+
 	err = modem_enable_downlink_message_notification();
 	if (err != 0) {
 		printk("Failed to enable downlink message notifications (err: %d)", err);

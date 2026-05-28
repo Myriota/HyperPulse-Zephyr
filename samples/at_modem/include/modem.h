@@ -34,4 +34,10 @@
  */
 int32_t modem_enable_downlink_message_notification(void);
 
+/**
+ * @brief Print the Integrated Circuit Card Identifier (ICCID) from the USIM.
+ * @return 0 on success, negative on failure
+ */
+int32_t modem_print_iccid(void);
+
 #endif

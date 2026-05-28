@@ -23,6 +23,11 @@
 
 LOG_MODULE_REGISTER(modem, LOG_LEVEL_INF);
 
+#define STR_HELPER(x) #x
+#define STR(x)        STR_HELPER(x)
+
+#define ICCID_LEN 20
+
 static int send_at_command_check_ok(const char *cmd)
 {
 	char response[MODEM_AT_CMD_RESPONSE_BUF_SIZE] = {0};
@@ -40,6 +45,23 @@ int32_t modem_enable_downlink_message_notification(void)
 {
 	// Enable downlink message notification unsolicited result code (URC).
 	return send_at_command_check_ok("AT#MRECV=1");
+}
+
+int32_t modem_print_iccid(void)
+{
+	char response[MODEM_AT_CMD_RESPONSE_BUF_SIZE] = {0};
+	if (hyperpulse_lib_send_at_command("AT%XICCID", response, sizeof(response)) != 0) {
+		LOG_ERR("Failed to send ICCID AT command");
+		return -EIO;
+	}
+
+	char iccid[ICCID_LEN + 1] = {0};
+	if (sscanf(response, "%%XICCID: %" STR(ICCID_LEN) "s", iccid) != 1) {
+		return -EINVAL;
+	}
+
+	LOG_INF("ICCID: %s", iccid);
+	return 0;
 }
 
 // Initialization of AUX pin

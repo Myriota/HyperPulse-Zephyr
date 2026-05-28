@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.1.1
+
+* Sample applications will print the ICCID from the USIM card (if present) on startup.
+
 ## v1.1.0
 
 * Updated the HyperPulse library to v1.1.0

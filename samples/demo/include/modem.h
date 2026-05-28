@@ -174,4 +174,10 @@ int32_t modem_get_system_time_s(time_t *const system_time_s);
  */
 int32_t modem_request_location(const modem_location_request_t request);
 
+/**
+ * @brief Print the Integrated Circuit Card Identifier (ICCID) from the USIM.
+ * @return 0 on success, negative on failure
+ */
+int32_t modem_print_iccid(void);
+
 #endif

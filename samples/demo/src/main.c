@@ -46,6 +46,9 @@ int main(void)
 		return 0;
 	}
 
+	// Print useful infomation at startup
+	modem_print_iccid();
+
 	// Initialise configuration
 	config_init();
 

@@ -21,6 +21,11 @@
 #include "modem.h"
 #include "hyperpulse_lib.h"
 
+#define STR_HELPER(x) #x
+#define STR(x)        STR_HELPER(x)
+
+#define ICCID_LEN 20
+
 LOG_MODULE_REGISTER(modem, LOG_LEVEL_INF);
 
 static int send_at_command_check_ok(const char *cmd)
@@ -73,7 +78,7 @@ int32_t modem_get_system_time_s(time_t *const time_s)
 	}
 
 	char response[MODEM_AT_CMD_RESPONSE_BUF_SIZE] = {0};
-	if (hyperpulse_lib_send_at_command("AT#MTIME?", response, sizeof(response)) < 0) {
+	if (hyperpulse_lib_send_at_command("AT#MTIME?", response, sizeof(response)) != 0) {
 		return -EIO;
 	}
 
@@ -137,7 +142,7 @@ int32_t modem_get_temperature_celsius(int8_t *const temperature_celsius)
 	}
 
 	char response[MODEM_AT_CMD_RESPONSE_BUF_SIZE] = {0};
-	if (hyperpulse_lib_send_at_command("AT%XTEMP?", response, sizeof(response)) < 0) {
+	if (hyperpulse_lib_send_at_command("AT%XTEMP?", response, sizeof(response)) != 0) {
 		LOG_ERR("Failed to send temperature AT command");
 		return -EIO;
 	}
@@ -162,7 +167,7 @@ int32_t modem_get_battery_voltage_mv(uint16_t *const voltage_mv)
 	}
 
 	char response[MODEM_AT_CMD_RESPONSE_BUF_SIZE] = {0};
-	if (hyperpulse_lib_send_at_command("AT%XVBAT", response, sizeof(response)) < 0) {
+	if (hyperpulse_lib_send_at_command("AT%XVBAT", response, sizeof(response)) != 0) {
 		LOG_ERR("Failed to send voltage AT command");
 		return -EIO;
 	}
@@ -210,6 +215,23 @@ int32_t modem_request_location(const modem_location_request_t request)
 		 request.accuracy, request.max_age_last_update_s, request.timeout_s);
 
 	return send_at_command_check_ok(command);
+}
+
+int32_t modem_print_iccid(void)
+{
+	char response[MODEM_AT_CMD_RESPONSE_BUF_SIZE] = {0};
+	if (hyperpulse_lib_send_at_command("AT%XICCID", response, sizeof(response)) != 0) {
+		LOG_ERR("Failed to send ICCID AT command");
+		return -EIO;
+	}
+
+	char iccid[ICCID_LEN + 1] = {0};
+	if (sscanf(response, "%%XICCID: %" STR(ICCID_LEN) "s", iccid) != 1) {
+		return -EINVAL;
+	}
+
+	LOG_INF("ICCID: %s", iccid);
+	return 0;
 }
 
 // Initialization of AUX pin

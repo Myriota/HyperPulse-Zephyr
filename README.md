@@ -227,14 +227,14 @@ For Mac you'll need to install libusb using brew:
   ```
   python -m venv .venv
   source .venv/bin/activate
-  python3 -m pip install -U pyocd
+  python3 -m pip install -U pyocd==0.42.0
   ```
 
   Windows Cmd Prompt:
   ```
   python -m venv .venv
   .venv\Scripts\activate
-  python -m pip install -U pyocd
+  python -m pip install -U pyocd==0.42.0
   ```
 
 #### Programming Commands
@@ -355,8 +355,10 @@ pyocd load --target nRF91 <path to app_and_network_info_merged.hex>
 
 ### 9. Modem Firmware
 
-Ensure the device is running the latest nRF9151 SiP NTN modem firmware,
-which can be downloaded from Nordic Semiconductor’s nRF9151 product [download page](https://www.nordicsemi.com/Products/nRF9151/Download).
+Supported Modem Firmware:
+
+- [mfw_nrf9151-ntn_1.0.0-1.alpha](https://nsscprodmedia.blob.core.windows.net/prod/software-and-other-downloads/sip/nrf91x1-sip/nrf9151-ntn-modem-firmware/mfw_nrf9151-ntn_1.0.0-1.alpha.zip)
+
 
 #### Programming Modem Firmware
 
@@ -375,3 +377,4 @@ nrfutil device program --firmware mfw_nrf9151-ntn_1.0.0-1.alpha.zip
 ```
 pyocd cmd -t nrf91 -c 'nrf91-update-modem-fw <modem_fw_zip_file>'
 ```
+

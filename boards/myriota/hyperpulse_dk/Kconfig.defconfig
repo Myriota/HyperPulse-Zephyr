@@ -1,6 +1,14 @@
 # Myriota HyperPulse DK configuration
 
-# Copyright (c) 2025, Myriota Pty Ltd, All Rights Reserved
+# Copyright (c) 2018-2024 Nordic Semiconductor ASA
+#
+# Copyright (c) 2020-2024 Circuit Dojo LLC
+#
+# Copyright (c) Myriota Pty Ltd
+#
+# Modified by Myriota for the HyperPulse DK.
+#
+# SPDX-License-Identifier: Apache-2.0
 
 if BOARD_MYRIOTA_HYPERPULSE_DK || BOARD_MYRIOTA_HYPERPULSE_DK_NRF9151_CIRCUITDOJO_NS
 
@@ -30,5 +38,18 @@ config BT_HCI_VS
 
 config BT_WAIT_NOP
 	default BT && $(dt_nodelabel_enabled,nrf5340_reset)
+
+# GNSS antenna. The board value applies to the onboard antenna only, so an application that
+# selects CONFIG_MODEM_ANTENNA_GNSS_EXTERNAL=y gets the NCS default instead.
+config MODEM_ANTENNA
+	depends on NRF_MODEM_LIB
+	default y
+
+if MODEM_ANTENNA
+
+config MODEM_ANTENNA_AT_COEX0
+	default "AT\%XCOEX0=1,1,1565,1586" if MODEM_ANTENNA_GNSS_ONBOARD
+
+endif # MODEM_ANTENNA
 
 endif # BOARD_MYRIOTA_HYPERPULSE_DK || BOARD_MYRIOTA_HYPERPULSE_DK_NRF9151_CIRCUITDOJO_NS

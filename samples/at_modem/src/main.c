@@ -24,6 +24,7 @@
 #include <app_version.h>
 
 #include "git_version.h"
+#include "hyperpulse_antenna_config.h"
 #include "hyperpulse_lib.h"
 #include "modem_at_host.h"
 #include "modem.h"
@@ -35,7 +36,14 @@ int main(void)
 	printk("HyperPulse AT Modem Application: v%s\n", APP_VERSION_STRING);
 
 	// Initialise HyperPulse library
-	int err = hyperpulse_lib_init();
+	const hyperpulse_lib_config_t config = {
+		.size = sizeof(hyperpulse_lib_config_t),
+		.mode = IS_ENABLED(CONFIG_HYPERPULSE_SAMPLE_DEFAULT_MODE_HYBRID)
+				? HYPERPULSE_LIB_MODE_HYBRID
+				: HYPERPULSE_LIB_MODE_NTN,
+		.antenna = HYPERPULSE_ANTENNA_CONFIG,
+	};
+	int err = hyperpulse_lib_init(&config);
 	if (err != 0) {
 		printk("Failed to initialise HyperPulse library (err: %d)", err);
 		return 0;
@@ -44,16 +52,29 @@ int main(void)
 	// Print useful infomation
 	modem_print_iccid();
 
-	err = modem_enable_downlink_message_notification();
-	if (err != 0) {
-		printk("Failed to enable downlink message notifications (err: %d)", err);
-	}
-
 	// Initialise AT Host
 	err = modem_at_host_init();
 	if (err != 0) {
 		printk("Failed to initialise AT host (err: %d)", err);
 		return 0;
+	}
+
+	// Forward unsolicited modem responses and library errors to the AT host. Register before
+	// enabling downlink notifications so that no downlink URC is dropped.
+	const hyperpulse_lib_callbacks_t callbacks = {
+		.size = sizeof(hyperpulse_lib_callbacks_t),
+		.notification = modem_unsolicited_at_response_app_handler,
+		.error = modem_lib_error_app_handler,
+	};
+	err = hyperpulse_lib_register_callbacks(&callbacks);
+	if (err != 0) {
+		printk("Failed to register HyperPulse library callbacks (err: %d)", err);
+		return 0;
+	}
+
+	err = modem_enable_downlink_message_notification();
+	if (err != 0) {
+		printk("Failed to enable downlink message notifications (err: %d)", err);
 	}
 
 	for (;;) {

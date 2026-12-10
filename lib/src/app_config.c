@@ -1,5 +1,5 @@
 /****************************************************************
- * Copyright (c) 2025, Myriota Pty Ltd, All Rights Reserved
+ * Copyright (c) 2025-2026, Myriota Pty Ltd, All Rights Reserved
  * @file  app_config.c
  * @brief application config file used by all samples
  *
@@ -16,8 +16,20 @@
  * limitations under the License.
  *****************************************************************/
 #include <zephyr/kernel.h>
+#include "hyperpulse_antenna_config.h"
 #include "hyperpulse_lib.h"
 
 #if defined(CONFIG_HYPERPULSE_AUTO_LIB_INIT)
-SYS_INIT(hyperpulse_lib_init, APPLICATION, 0);
+static int hyperpulse_lib_auto_init(void)
+{
+	const hyperpulse_lib_config_t config = {
+		.size = sizeof(hyperpulse_lib_config_t),
+		.mode = HYPERPULSE_LIB_MODE_NTN,
+		.antenna = HYPERPULSE_ANTENNA_CONFIG,
+	};
+
+	return hyperpulse_lib_init(&config);
+}
+
+SYS_INIT(hyperpulse_lib_auto_init, APPLICATION, 0);
 #endif

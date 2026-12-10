@@ -63,28 +63,3 @@ int32_t modem_print_iccid(void)
 	LOG_INF("ICCID: %s", iccid);
 	return 0;
 }
-
-// Initialization of AUX pin
-#if defined(CONFIG_BOARD_CIRCUITDOJO_FEATHER_NRF9151) || \
-	defined(CONFIG_BOARD_MYRIOTA_HYPERPULSE_DK_NRF9151_CIRCUITDOJO_NS)
-#include <modem/nrf_modem_lib.h>
-
-#define AUXANTCFG_ENABLE "AT\%XANTCFG=1"
-
-NRF_MODEM_LIB_ON_INIT(aux_init_hook, on_modem_lib_init, NULL);
-
-static void on_modem_lib_init(int ret, void *ctx)
-{
-	ARG_UNUSED(ctx);
-
-	if (ret != 0) {
-		return;
-	}
-
-	printk("*** Setting antenna configuration: %s ***\n", AUXANTCFG_ENABLE);
-	int err = send_at_command_check_ok(AUXANTCFG_ENABLE);
-	if (err != 0) {
-		LOG_ERR("Failed to set configuration (err: %d)", err);
-	}
-}
-#endif

@@ -1,5 +1,5 @@
 /****************************************************************
- * Copyright (c) 2025, Myriota Pty Ltd, All Rights Reserved
+ * Copyright (c) 2025-2026, Myriota Pty Ltd, All Rights Reserved
  * @file  modem.h
  * @brief Helper functions for interacting with the HyperPulse library.
  *
@@ -17,6 +17,8 @@
  *****************************************************************/
 #include <time.h>
 #include <stdint.h>
+
+#include "hyperpulse_lib.h"
 
 #ifndef MODEM_H
 #define MODEM_H
@@ -60,54 +62,10 @@
 typedef void (*process_urc_response_handler)(const char *const response);
 
 /**
- * @brief Location methods for obtaining position
- */
-typedef enum {
-	MODEM_LOCATION_METHOD_GNSS /**< Use GNSS to obtain the location. */
-} modem_location_method_t;
-
-/**
- * @brief Location accuracy levels
- */
-typedef enum {
-	MODEM_LOCATION_ACCURACY_LOW,      /**< Low accuracy to save power */
-	MODEM_LOCATION_ACCURACY_BALANCED, /**< Balanced power and accuracy */
-	MODEM_LOCATION_ACCURACY_HIGH      /**< High accuracy, higher power usage */
-} modem_location_accuracy_t;
-
-/**
- * @brief Location request parameters
- */
-typedef struct {
-	modem_location_method_t method;     /**< Location method to use */
-	modem_location_accuracy_t accuracy; /**< Accuracy level for the fix */
-	uint32_t timeout_s;                 /**< Timeout in seconds */
-	uint32_t max_age_last_update_s;     /**< Maximum age in seconds for last update of specified
-					       method and accuracy to be considered valid */
-} modem_location_request_t;
-
-/**
- * @brief Geo-location structure
- */
-typedef struct {
-	int32_t latitude;     /**< Latitude in 0.1 micro-degrees */
-	int32_t longitude;    /**< Longitude in 0.1 micro-degrees */
-	int32_t elevation_mm; /**< Elevation in millimeters */
-} modem_geo_location_t;
-
-/**
- * @brief Location info returned from the modem
- */
-typedef struct {
-	modem_location_accuracy_t accuracy; /**< GNSS fix accuracy */
-	modem_geo_location_t position;      /**< Geo-location coordinates */
-	time_t timestamp_s;                 /**< Unix Epoch time of location fix */
-} modem_location_info_t;
-
-/**
  * @brief Enable downlink message notifications.
  * Downlink messages are received as Unsolicited Response Code (URC)
- * and can be retrieved through \p hyperpulse_lib_unsolicited_at_response_app_handler
+ * and can be retrieved through the notification callback registered with
+ * \p hyperpulse_lib_register_callbacks
  * @return 0 on success, negative on failure
  */
 int32_t modem_enable_downlink_message_notification(void);
@@ -115,7 +73,8 @@ int32_t modem_enable_downlink_message_notification(void);
 /**
  * @brief Get the received downlink message.
  * @param[in] downlink_message_at_response Pointer to the data retrieved from the URC handler
- * @param[out] downlink_message_hex Downlink message in hexadecimal format
+ * @param[out] downlink_message_hex Downlink message in hexadecimal format, NUL terminated.
+ *             Must be at least MODEM_DOWNLINK_MSG_HEX_SIZE + 1 bytes.
  * @param[out] downlink_message_len Length of the received downlink message in bytes
  * @return 0 on success, negative on failure
  */
@@ -124,20 +83,87 @@ int modem_get_downlink_message(const char *const downlink_message_at_response,
 
 /**
  * @brief Schedule a message for the NTN network
+ *
+ * The library reports the outcome against the returned id in a \#MSENT notification.
+ *
  * @param[in] uplink_msg Pointer to the binary data to be sent
  * @param[in] msg_len Length of the data in bytes
- * @return 0 on success, negative on failure
+ * @param[out] msg_id Id the library assigned to the queued message. May be NULL.
+ * @return 0 on success
+ * @return -EBADMSG Queued, but the response has no id: msg_id is not set
+ * @return Other negative values on failure: the message is not queued
  */
-int32_t modem_schedule_uplink_message(const char *const uplink_msg, const size_t msg_len);
+int32_t modem_schedule_uplink_message(const char *const uplink_msg, const size_t msg_len,
+				      uint32_t *const msg_id);
 
 /**
- * @brief Parse the location info from a modem AT command response
- * @param[in] location_at_cmd_response Buffer containing the location AT command response
- * @param[out] location Parsed location information
+ * @brief Outcome of a queued uplink message, reported in a \#MSENT notification
+ */
+typedef enum {
+	/** Sent */
+	MODEM_SENT_RESULT_SENT = 0,
+	/** Deleted from the queue before it was sent */
+	MODEM_SENT_RESULT_DELETED = 1,
+	/** Deleted while in flight, so it may have been sent */
+	MODEM_SENT_RESULT_DELETED_IN_FLIGHT = 2,
+	/** Overwritten by a newer message because the queue was full */
+	MODEM_SENT_RESULT_OVERWRITTEN = 3,
+	/** Overwritten while in flight, so it may have been sent */
+	MODEM_SENT_RESULT_OVERWRITTEN_IN_FLIGHT = 4,
+	/** Expired in the queue before it was sent */
+	MODEM_SENT_RESULT_EXPIRED = 5,
+} modem_sent_result_t;
+
+/**
+ * @brief Enable notifications reporting the outcome of each queued uplink message.
+ * Notifications are received as Unsolicited Response Code (URC) "#MSENT: <msg_id>,<result>"
  * @return 0 on success, negative on failure
  */
-int32_t modem_parse_location_response(const char *const location_at_cmd_response,
-				      modem_location_info_t *const location);
+int32_t modem_enable_sent_notification(void);
+
+/**
+ * @brief Parse a \#MSENT notification.
+ * @param[in] response Pointer to the data retrieved from the URC handler
+ * @param[out] msg_id Id of the message, as returned by modem_schedule_uplink_message()
+ * @param[out] result Outcome of the message
+ * @return 0 on success
+ * @return -EINVAL A null argument, a malformed notification or an unknown result
+ */
+int32_t modem_parse_sent_notification(const char *const response, uint32_t *const msg_id,
+				      modem_sent_result_t *const result);
+
+/**
+ * @brief Get a printable name for an uplink message outcome.
+ * @param[in] result Outcome of the message
+ * @return Name of the outcome
+ */
+const char *modem_sent_result_str(const modem_sent_result_t result);
+
+/**
+ * @brief Get the number of user messages waiting in the uplink queue.
+ * @param[out] count Number of messages waiting to be sent
+ * @return 0 on success, negative on failure
+ */
+int32_t modem_get_uplink_queue_count(uint32_t *const count);
+
+/**
+ * @brief Remove a message from the uplink queue.
+ *
+ * A message that is in flight may still be sent: the \#MSENT result reports the outcome.
+ * @param[in] msg_id Id of the message, as returned by modem_schedule_uplink_message()
+ * @return 0 on success
+ * @return -ENOENT The message is not in the queue or is already sent
+ * @return -EIO The AT command failed
+ */
+int32_t modem_delete_uplink_message(const uint32_t msg_id);
+
+/**
+ * @brief Remove all messages from the uplink queue.
+ *
+ * A message that is in flight may still be sent: the \#MSENT result reports the outcome.
+ * @return 0 on success, negative on failure
+ */
+int32_t modem_clear_uplink_queue(void);
 
 /**
  * @brief Retrieve the current temperature measured by the modem
@@ -163,21 +189,22 @@ int32_t modem_get_battery_voltage_mv(uint16_t *const voltage_mv);
  * @return 0 on success
  * @return -EINVAL Invalid argument or parse failure
  * @return -EIO AT command failed
+ * @return -ENODATA No valid system time yet
  */
 int32_t modem_get_system_time_s(time_t *const system_time_s);
-
-/**
- * @brief Request a GNSS-based location fix from the modem
- * @param[in] request Location request parameters (method, accuracy, max age, timeout)
- * @return 0 on success
- * @return -EIO AT command failed
- */
-int32_t modem_request_location(const modem_location_request_t request);
 
 /**
  * @brief Print the Integrated Circuit Card Identifier (ICCID) from the USIM.
  * @return 0 on success, negative on failure
  */
 int32_t modem_print_iccid(void);
+
+/**
+ * @brief Set the HyperPulse library network mode at runtime.
+ * @param[in] mode Network mode to switch to
+ * @return 0 on success
+ * @return -EIO AT command failed
+ */
+int32_t modem_set_network_mode(const hyperpulse_lib_mode_t mode);
 
 #endif

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2021-2025, Myriota Pty Ltd, All Rights Reserved
+ * Copyright (c) 2021-2026, Myriota Pty Ltd, All Rights Reserved
  * SPDX-License-Identifier: BSD-3-Clause-Attribution
  *
  * This file is licensed under the BSD with attribution (the "License"); you
@@ -30,17 +30,25 @@ if (payload_raw) {
         data.push({ variable: 'longitude', value:  buffer.readInt32LE(12) * 1e-07 });
         data.push({ variable: 'altitude', value:  buffer.readInt16LE(16),  unit : "m" });
         data.push({ variable: 'onboard_temperature', value: buffer.readInt8(18), unit : "°C" });
-        data.push({ variable: 'battery_voltage', value: buffer.readInt16LE(19), unit : "mV" });
+        data.push({ variable: 'battery_voltage', value: buffer.readUInt16LE(19), unit : "mV" });
 
-        /* Add location entry to support the use tagio map widgets */
-        data.push({
-            variable: 'location',
-            value: 'Device Location',
-            location: {
-                lat: data.find(x => x.variable === 'latitude').value,
-                lng: data.find(x => x.variable === 'longitude').value,
-            },
-        });
+        /* The device sends these values when the GNSS fix failed */
+        const INVALID_LATITUDE = -900000000;
+        const INVALID_LONGITUDE = 1800000000;
+        const latitude = buffer.readInt32LE(8);
+        const longitude = buffer.readInt32LE(12);
+
+        if (latitude !== INVALID_LATITUDE && longitude !== INVALID_LONGITUDE) {
+            /* Add location entry to support the use tagio map widgets */
+            data.push({
+                variable: 'location',
+                value: 'Device Location',
+                location: {
+                    lat: latitude * 1e-07,
+                    lng: longitude * 1e-07,
+                },
+            });
+        }
 
         /* Add time to data fields */
         const date = new Date(0);

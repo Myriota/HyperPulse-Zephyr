@@ -1,17 +1,24 @@
-# Myriota HyperPulse™ Zephyr Library 
-[![Docs](https://img.shields.io/badge/Docs-Online-blue)](https://myriota.github.io/HyperPulse-Library-Docs/)
+# Myriota HyperPulse™ Zephyr Library
+[![Docs](https://img.shields.io/badge/Docs-Online-blue)](https://docs.myriota.com/hyperpulse-lib/)
 
-The Myriota HyperPulse™ Library provides the software solution for enabling IoT connectivity over Myriota's Non-Terrestrial Network(NTN).
+The Myriota HyperPulse™ Library provides the software solution for enabling IoT connectivity over Myriota's Non-Terrestrial Network (NTN), on its own or in hybrid operation with terrestrial cellular networks.
 It provides users with necessary source files and artifacts to integrate into their applications. The library comes
 bundled with sample applications and reference documentation for accelerated product development.
 
 > [!TIP]
-> 📚 **Documentation Site** 
-> Myriota HyperPulse™ API reference and AT command manual:  
-> https://myriota.github.io/HyperPulse-Library-Docs/
+> 📚 **Documentation Site**\
+> Myriota HyperPulse™ API reference and AT command manual:\
+> https://docs.myriota.com/hyperpulse-lib/
+
+> [!NOTE]
+> Upgrading from v1.1.2? See [Migrating from v1.1.2 to v1.3.0](./docs/migrating_to_v1.3.md).
 
 > [!NOTE]
 > Currently, this library supports Nordic Semiconductor nRF9151 SoC only.
+
+> [!NOTE]
+> Uplink and downlink message payloads are limited to 250 bytes.
+> `AT#MSEND` returns `ERROR` for a larger payload, and a larger downlink payload is discarded without a `#MRECV` notification.
 
 
 ### Setup For Local Installation
@@ -26,51 +33,40 @@ There are different ways to setup the HyperPulse Zephyr library, depending on yo
 
 ### 1. Setup
 
-1.1. Install [nRF Connect for VS Code](https://www.nordicsemi.com/Products/Development-tools/nRF-Connect-for-VS-Code)
+1.1. Install [nRF Connect for VS Code](https://www.nordicsemi.com/Products/Development-tools/nRF-Connect-for-VS-Code) extension.
 
-1.2. Once the extension pack is installed. Install the `3.0.2` Toolchain.
+1.2. Click on the extension. Under "Manage SDKs" select "Install SDK" action.
 
-From the command palette, use the `nRF connect : Manage Tooolchains` command to install the required toolchain version.
+![Install SDK](docs/assets/install_sdk.png)
 
-> [!TIP]
-> You can invoke the command palette by pressing `Ctrl+Shift+P`
+1.3. Select the Third-party Git Repository url option.
 
-![Install Toolchain](docs/assets/install_toolchain.png)
+![Select 3rd Party URL](docs/assets/third_party_url.png)
 
-1.3. Run the `nRF Connect: West Init` command using the command palette.
+1.4. When prompted for the URL, enter `https://github.com/Myriota/HyperPulse-Zephyr`.
 
-![West Init](docs/assets/west_init.png)
+![Enter HyperPulse Repository URL](docs/assets/hyperpulse_url.png)
 
-1.4. Follow the prompts to set the location for the west manifest file. Then when
-prompted for a project type, use the `Custom repository` option.
+1.5 Select the latest version available.
+
+![Select Version](docs/assets/version-select.png)
+
+1.6. Select the SDK installation Location.
+
+![Select Install Path](docs/assets/install_location.png)
 
 > [!IMPORTANT]
 > For Windows Users: As the operating system doesn’t handle long file paths well,
-> ensure the workspace dir is short and close to the root `C:\` dir.
-> For example `C:\workspace` is used in this guide.
-
-![Setup Manifest Location](docs/assets/manifest_location.png)
-
-1.5. When prompted for the URL, enter `https://github.com/Myriota/HyperPulse-Zephyr`,
-and select the latest version available.
-
-![Enter HyperPulse Repository URL](docs/assets/url_prompt.png)
-
-When ready, you will see the below output in the VS Code terminal:
-
-![Clone and init complete](docs/assets/clone_repo_and_init.png)
-
-> [!IMPORTANT]
-> In VS Code, you may have to open the folder you created during the west init step
-> before running the west update command in tne next step.
-
-1.6. Once initialised, run the `nRF Connect: West Update` command.
-
-![West Update](docs/assets/west_update.png)
+> ensure the installation path is short and close to the root `C:\` dir.
+> For example `C:\hyperpulse` is used in this guide.
 
 > [!NOTE]
 > This process will download a full copy of Zephyr and NCS, which is required for any project
 > that uses a west manifest file. It will take some time to download all the dependencies.
+
+1.7. Wait for the "Successfully installed" notification in bottom right corner.
+
+![Install Success](docs/assets/install-success.png)
 
 ### 2. Building Applications
 
@@ -87,13 +83,17 @@ for example, the  `modules/lib/myriota-hyperpulse/samples/demo` folder.
 
   The following board targets are tested and supported by the HyperPulse-Zephyr sample applications:
   1. nRF9151 DK (target name: `nrf9151dk/nrf9151/ns`)
-  2. Myriota HyperPulse DK (target name:`myriota_hyperpulse_dk/nrf9151/circuitdojo_ns`)
+  2. Myriota HyperPulse DK (target name: `myriota_hyperpulse_dk/nrf9151/circuitdojo_ns`)
+
+> [!IMPORTANT]
+> The HyperPulse DK target builds for board revision 5 by default.
+> For revision 3 or 4, add the revision to the target name, e.g. `myriota_hyperpulse_dk@3/nrf9151/circuitdojo_ns`.
 
 > [!TIP]
 > It is recommended to set the build directory as `build/<board>`.
 
 > [!TIP]
-> If you have custom hardware, you can build the sample applications by migrating the board configuration accordingly.
+> If you have custom hardware, you can build the sample applications by migrating the board configuration accordingly. See [Custom Hardware](#custom-hardware) and the [Integration Notes](./docs/integration_notes.md).
 
 2.4. Please ensure the `Use sysbuild` checkbox is checked.
 
@@ -107,13 +107,13 @@ Once you get the above output, you're good to go!
 
 ### 3. Programming Devices
 
-we're working on ways to flash from the UI in VSCode.
-In the meantime, please follow the [command line instructions](#7-programming-devices)
+Programming from the VS Code UI has not been tested with these sample applications.
+Use the [command line instructions](#7-programming-devices) from a terminal.
 
 ### 4. Network Information
 
-we're working on ways to generate and flash Network Information from the UI in VSCode.
-In the meantime, please follow the [command line instructions](#8-network-information)
+Generating and programming Network Information from the VS Code UI is not supported yet.
+Use the [command line instructions](#8-network-information) from a terminal.
 
 ### 5. Modem Firmware
 
@@ -133,32 +133,34 @@ Please follow the [command line instructions](#9-modem-firmware)
 ### 2. Install nRF Connect SDK and Toolchain
 
   Supported NCS version(s):
-  - v3.0.2
+  - v3.2.0
 
-  Follow the version-specific installation instructions here: [Install NCS v3.0.2](https://docs.nordicsemi.com/bundle/ncs-3.0.2/page/nrf/installation/install_ncs.html)
+  Follow the version-specific installation instructions here: [Install NCS v3.2.0](https://docs.nordicsemi.com/bundle/ncs-3.2.0/page/nrf/installation/install_ncs.html)
+
+  The build prints a warning if your Zephyr or nRF Connect SDK version or commit differs from the one the HyperPulse library was built with.
 
 ### 3. Generate Environment Variables:
 
   Linux/macOS:
   ```
   mkdir <ncs_base_dir>/env
-  nrfutil toolchain-manager install --ncs-version v3.0.2
-  nrfutil toolchain-manager env --as-script sh > <ncs_base_dir>/env/ncs_3.0.2.sh
+  nrfutil toolchain-manager install --ncs-version v3.2.0
+  nrfutil toolchain-manager env --as-script sh > <ncs_base_dir>/env/ncs_3.2.0.sh
   ```
 
   Windows:
   ```
   mkdir <ncs_base_dir>\env
-  nrfutil toolchain-manager install --ncs-version v3.0.2
-  nrfutil toolchain-manager env --as-script cmd > <ncs_base_dir>\env\ncs_3.0.2.cmd
+  nrfutil toolchain-manager install --ncs-version v3.2.0
+  nrfutil toolchain-manager env --as-script cmd > <ncs_base_dir>\env\ncs_3.2.0.cmd
   ```
 
 ### 4. Adding the HyperPulse Library:
 
   ```
-  cd <ncs_base_dir>/v3.0.2
+  cd <ncs_base_dir>/v3.2.0
   git clone git@github.com:Myriota/HyperPulse-Zephyr.git modules/lib/myriota-hyperpulse
-  source ~/<ncs_base_dir>/env/ncs_3.0.2.sh
+  source ~/<ncs_base_dir>/env/ncs_3.2.0.sh
   west config manifest.path modules/lib/myriota-hyperpulse
   west update
   ```
@@ -166,8 +168,21 @@ Please follow the [command line instructions](#9-modem-firmware)
 ### 5. Using the HyperPulse Library:
 
 Refer to sample applications provided with this library to speed up your app development.
-1. [Demo Application](./samples/demo/README.md)
-2. [AT Modem Application](./samples/at_modem/README.md)
+1. [Demo Application](./samples/demo/README.md): starts in satellite-only (`ntn`) mode. Switch to hybrid mode with the `cfg mode` shell command, see [Network Mode](./samples/demo/README.md#network-mode).
+2. [AT Modem Application](./samples/at_modem/README.md): starts in satellite-only (`ntn`) mode. Change the mode with the `AT#MMODE` command.
+
+Both applications start in hybrid mode instead when `CONFIG_HYPERPULSE_SAMPLE_DEFAULT_MODE_HYBRID=y` is set in the application's `prj.conf` or passed to the build, see [Build command](#build-command). In the demo application, a mode saved with `cfg mode` takes precedence over this build option. Programming with `--recover`, or a chip erase, deletes the saved mode.
+
+#### Testing the terrestrial network (TN)
+
+To try the terrestrial network (TN) with a sample application:
+
+1. Enable merging of the application and network information in the application's `sysbuild.conf`, see [Merge Application and Network Information](#merge-application-and-network-information).
+2. Build the application with `-DCONFIG_HYPERPULSE_SAMPLE_DEFAULT_MODE_HYBRID=y`, see [Build command](#build-command).
+3. Program the merged file. This chip-erases the device, so that no previously saved configuration is retained, see [Programming Merged Application and Network Information](#programming-merged-application-and-network-information).
+4. Place the device indoors where TN coverage is available.
+
+To work on the TN, the device does not need a GNSS fix or a host-supplied time and location.
 
 ### 6. Building Applications
 
@@ -176,24 +191,28 @@ Either run the build inside the virtual environment from `nrfutil toolchain-mana
 
 Linux/macOS:
 ```
-source <ncs_base_dir>/env/ncs_3.0.2.sh
-source <ncs_base_dir>/v3.0.2/zephyr/zephyr-env.sh
+source <ncs_base_dir>/env/ncs_3.2.0.sh
+source <ncs_base_dir>/v3.2.0/zephyr/zephyr-env.sh
 ```
 
 Windows:
 ```
-<ncs_base_dir>\env\ncs_3.0.2.cmd
-<ncs_base_dir>\v3.0.2\zephyr\zephyr-env.cmd
+<ncs_base_dir>\env\ncs_3.2.0.cmd
+<ncs_base_dir>\v3.2.0\zephyr\zephyr-env.cmd
 ```
 
 
 #### Supported Target Boards
 The following board targets are tested and supported by the HyperPulse-Zephyr sample applications:
 1. nRF9151 DK (target name: `nrf9151dk/nrf9151/ns`)
-2. Myriota HyperPulse DK (target name:`myriota_hyperpulse_dk/nrf9151/circuitdojo_ns`)
+2. Myriota HyperPulse DK (target name: `myriota_hyperpulse_dk/nrf9151/circuitdojo_ns`)
+
+> [!IMPORTANT]
+> The HyperPulse DK target builds for board revision 5 by default.
+> For revision 3 or 4, add the revision to the target name, e.g. `myriota_hyperpulse_dk@3/nrf9151/circuitdojo_ns`.
 
 > [!TIP]
-> If you have custom hardware, you can build the sample applications by migrating the board configuration accordingly.
+> If you have custom hardware, you can build the sample applications by migrating the board configuration accordingly. See [Custom Hardware](#custom-hardware) and the [Integration Notes](./docs/integration_notes.md).
 
 #### Build command
 ```
@@ -204,6 +223,11 @@ For example to build the demo application for the HyperPulse Developer Kit (Circ
 ```
 cd <hyperpulse_zephyr_repo_root>
 west build --build-dir samples/demo/build samples/demo --board myriota_hyperpulse_dk/nrf9151/circuitdojo_ns --sysbuild --pristine
+```
+
+To make a sample application start in hybrid mode instead of satellite-only mode, add `CONFIG_HYPERPULSE_SAMPLE_DEFAULT_MODE_HYBRID=y` to its `prj.conf`, or pass it after `--`. The demo applies it only when no mode has been saved, so on a board where a mode was set with `cfg mode`, erase the flash or run `cfg mode hybrid`:
+```
+west build --build-dir samples/demo/build samples/demo --board myriota_hyperpulse_dk/nrf9151/circuitdojo_ns --sysbuild --pristine -- -DCONFIG_HYPERPULSE_SAMPLE_DEFAULT_MODE_HYBRID=y
 ```
 
 ### 7. Programming Devices
@@ -255,10 +279,13 @@ pyocd load --target nRF91 merged.hex
 pyocd cmd --target nRF91 --command 'reset'
 ```
 
+> [!TIP]
+> If `pyocd load` stops part-way, program at a lower speed by adding `-f 1000000` (1 MHz) to the `pyocd` commands.
+
 ### 8. Network Information
 
 Network information is required for Myriota HyperPulse™ supported devices to correctly attach to the Myriota HyperPulse™ Network.
-The Network information is supplied as a `HEX` file and must be be programmed onto the device.
+The Network information is supplied as a `HEX` file and must be programmed onto the device.
 
 #### Generating Network Information
 
@@ -290,7 +317,7 @@ python ./tools/network_info.pyz \
 > [!IMPORTANT]
 > The network information will need to be reloaded onto the device
 > if the application was programmed using `nrfutil device program --firmware <path_to_fw> --recover`,
-> or the command `pyocd erase -t nrf9151 --chip` was issued.
+> or the command `pyocd erase --target nRF91 --chip` was issued.
 
 #### Programming Network Information
 
@@ -349,7 +376,7 @@ nrfutil device reset
 2. HyperPulse Developer Kit (Circuit Dojo)
 
 ```
-pyocd erase --chip -t nrf91
+pyocd erase --target nRF91 --chip
 pyocd load --target nRF91 <path to app_and_network_info_merged.hex>
 ```
 
@@ -357,7 +384,10 @@ pyocd load --target nRF91 <path to app_and_network_info_merged.hex>
 
 Supported Modem Firmware:
 
-- [mfw_nrf9151-ntn_1.0.0-1.alpha](https://nsscprodmedia.blob.core.windows.net/prod/software-and-other-downloads/sip/nrf91x1-sip/nrf9151-ntn-modem-firmware/mfw_nrf9151-ntn_1.0.0-1.alpha.zip)
+- [mfw_nrf9151-ntn_1.0.1](https://nsscprodmedia.blob.core.windows.net/prod/software-and-other-downloads/sip/nrf91x1-sip/nrf9151-ntn-modem-firmware/mfw_nrf9151-ntn_1.0.1.zip)
+
+When upgrading a board from SDK v1.1.2, which used mfw_nrf9151-ntn_1.0.0-1.alpha, program the new application first, then update the modem firmware. The new application also runs with the earlier modem firmware, but the SDK v1.1.2 application may not run with the new one.
+Programming the new application without erasing the chip keeps the network information and the demo application's saved settings. Uplink messages queued by an application from an earlier SDK version are not kept.
 
 
 #### Programming Modem Firmware
@@ -369,12 +399,28 @@ nrfutil device program --firmware <modem_fw_zip_file>
 
 For example:
 ```
-nrfutil device program --firmware mfw_nrf9151-ntn_1.0.0-1.alpha.zip
+nrfutil device program --firmware mfw_nrf9151-ntn_1.0.1.zip
 ```
 
 2. HyperPulse Developer Kit (Circuit Dojo)
 
 ```
-pyocd cmd -t nrf91 -c 'nrf91-update-modem-fw <modem_fw_zip_file>'
+pyocd cmd --target nRF91 --command 'nrf91-update-modem-fw <modem_fw_zip_file>'
 ```
 
+
+---
+
+## Custom Hardware
+
+The sample applications build for the boards listed under [Supported Target Boards](#supported-target-boards).
+To run the library on your own nRF9151 board, start from the closest board definition and adapt it.
+The HyperPulse DK definition is in [boards/myriota/hyperpulse_dk](./boards/myriota/hyperpulse_dk).
+
+### Antenna Switch
+
+If your board has an RF switch between the terrestrial and satellite/GNSS paths, see [Antenna Switch](./docs/integration_notes.md#antenna-switch) in the Integration Notes to describe it in the devicetree and pass its configuration to the HyperPulse library.
+
+### GNSS LNA Control
+
+If your board has a GNSS LNA controlled by the nRF9151's COEX0 pin, see [GNSS LNA Control](./docs/integration_notes.md#gnss-lna-control) in the Integration Notes to configure `AT%XCOEX0` so the LNA is enabled only while the modem receives GNSS.

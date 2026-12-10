@@ -1,4 +1,8 @@
-# Copyright (c) 2025, Myriota Pty Ltd, All Rights Reserved
+# Copyright (c) Myriota Pty Ltd
+#
+# Modified by Myriota for the HyperPulse DK.
+#
+# SPDX-License-Identifier: Apache-2.0
 
 # Enable MPU
 CONFIG_ARM_MPU=y
@@ -29,4 +33,4 @@ CONFIG_PINCTRL=y
 CONFIG_I2C=y
 
 # Enable MFD
-CONFIG_MFD_NPM1300=y
+CONFIG_MFD_NPM13XX=y

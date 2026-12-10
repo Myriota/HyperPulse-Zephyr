@@ -7,8 +7,8 @@ board:
         - name: circuitdojo_ns
   revision:
     format: number
-    default: "3"
+    default: "5"
     revisions:
-      - name: "1"
-      - name: "2"
       - name: "3"
+      - name: "4"
+      - name: "5"

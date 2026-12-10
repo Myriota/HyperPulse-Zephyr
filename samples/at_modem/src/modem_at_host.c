@@ -1,5 +1,5 @@
 /****************************************************************
- * Copyright (c) 2025, Myriota Pty Ltd, All Rights Reserved
+ * Copyright (c) 2025-2026, Myriota Pty Ltd, All Rights Reserved
  * @file  modem_at_host.c
  * @brief AT Host Interface for the HyperPulse library
  *
@@ -16,9 +16,11 @@
  * limitations under the License.
  *****************************************************************/
 #include <string.h>
+#include <strings.h>
 #include <stdio.h>
 
 #include <zephyr/kernel.h>
+#include <zephyr/sys/atomic.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/device.h>
 #include <zephyr/drivers/uart.h>
@@ -30,6 +32,13 @@
 #define MODEM_AT_HOST_CMD_MAX_LEN          600
 #define MODEM_AT_HOST_THREAD_PRIO          10
 #define MODEM_AT_HOST_STACK_SIZE           5210
+#define MODEM_AT_HOST_MERROR_PREFIX        "#MERROR: "
+/* Prefix of the HyperPulse library's own commands */
+#define MODEM_AT_HOST_HP_CMD_PREFIX        "AT#M"
+#define MODEM_AT_HOST_HP_CMD_PREFIX_LEN    (sizeof(MODEM_AT_HOST_HP_CMD_PREFIX) - 1)
+/* Prefix, the longest int value and "\r\n", plus the terminating null */
+#define MODEM_AT_HOST_MERROR_URC_SIZE \
+	(sizeof(MODEM_AT_HOST_MERROR_PREFIX) - 1 + sizeof("-2147483648") - 1 + sizeof("\r\n"))
 
 LOG_MODULE_REGISTER(modem_at_host, LOG_LEVEL_INF);
 
@@ -56,25 +65,37 @@ be used to change the UART device
 			      (_uart_dev == DEVICE_DT_GET(DT_CHOSEN(zephyr_console))), (false)))))
 
 static const struct device *uart_dev = AT_HOST_UART_DEV_GET();
-static bool at_buf_busy;         /* Guards at_buf while processing a command */
+static bool at_buf_busy; /* Guards at_buf while processing a command */
+/* Input received while a command is processing is dropped. If it stopped part-way through a
+ * line, the rest of that line, up to the next carriage return, is dropped too, so it cannot
+ * corrupt the next command.
+ */
+static bool at_rx_discard_line;
+static atomic_t at_rx_dropped;   /* Bytes dropped while a command was processing */
 static char at_buf[AT_BUF_SIZE]; /* AT command and modem response buffer */
 static struct k_work_q at_host_work_q;
 static struct k_work cmd_send_work;
 
-static inline void write_uart_string(const char *const str)
+/* Serialises writes to the AT host, so that a URC is not mixed into a command response */
+static K_MUTEX_DEFINE(uart_write_mutex);
+
+static void write_uart_string(const char *const str)
 {
+	k_mutex_lock(&uart_write_mutex, K_FOREVER);
+
 	if (IS_LOG_BACKEND_UART(uart_dev)) {
 		/* The chosen AT host UART device is also the UART log backend device.
 		 * Therefore, log the AT response instead of writing directly to the UART device.
 		 */
 		LOG_RAW("%s", str);
-		return;
+	} else {
+		/* Send characters until, but not including, null */
+		for (size_t i = 0; str[i]; i++) {
+			uart_poll_out(uart_dev, str[i]);
+		}
 	}
 
-	/* Send characters until, but not including, null */
-	for (size_t i = 0; str[i]; i++) {
-		uart_poll_out(uart_dev, str[i]);
-	}
+	k_mutex_unlock(&uart_write_mutex);
 }
 
 static void cmd_send(struct k_work *work)
@@ -89,10 +110,60 @@ static void cmd_send(struct k_work *work)
 		LOG_ERR("Error while processing AT command: %d", err);
 	}
 
+	/* at_buf is free again. Accept input before writing the response, so a host that
+	 * sends its next command as soon as it sees the final result is not dropped.
+	 */
+	at_buf_busy = false;
+
 	write_uart_string(response_buf);
 
-	at_buf_busy = false;
-	uart_irq_rx_enable(uart_dev);
+	atomic_val_t dropped = atomic_clear(&at_rx_dropped);
+
+	/* Keep the warning off the AT channel when it is also the log output */
+	if ((dropped > 0) && !IS_LOG_BACKEND_UART(uart_dev)) {
+		LOG_WRN("Dropped %ld bytes received while a command was processing", (long)dropped);
+	}
+}
+
+/* Whether a line that starts with the first len characters of line is a HyperPulse command */
+static bool is_hyperpulse_cmd(const char *line, size_t len)
+{
+	/* Skip leading blanks and control characters, such as the line feed after an empty line */
+	while ((len > 0) && ((unsigned char)*line <= ' ')) {
+		line++;
+		len--;
+	}
+	if (len < MODEM_AT_HOST_HP_CMD_PREFIX_LEN) {
+		return false;
+	}
+	return strncasecmp(line, MODEM_AT_HOST_HP_CMD_PREFIX, MODEM_AT_HOST_HP_CMD_PREFIX_LEN) == 0;
+}
+
+/* Whether a line is an AT command that goes to the modem: it starts with AT and is not a
+ * HyperPulse command
+ */
+static bool is_modem_at_cmd(const char *line, size_t len)
+{
+	/* Skip leading blanks and control characters, as is_hyperpulse_cmd() does */
+	while ((len > 0) && ((unsigned char)*line <= ' ')) {
+		line++;
+		len--;
+	}
+	if ((len < 2) || is_hyperpulse_cmd(line, len)) {
+		return false;
+	}
+	return strncasecmp(line, "AT", 2) == 0;
+}
+
+/* Whether a carriage return ends the line. Outside quotes it always does. Inside quotes it
+ * ends any line that is not a modem AT command, so that an unclosed quote, or a line that is
+ * only a quote, gets ERROR instead of no response. A modem AT command may carry a quoted
+ * string across lines (a certificate, for example), so a carriage return inside its quotes is
+ * part of it.
+ */
+static bool is_line_end(uint8_t character, bool inside_quotes, const char *const line, size_t len)
+{
+	return (character == '\r') && (!inside_quotes || !is_modem_at_cmd(line, len));
 }
 
 static void uart_rx_handler(uint8_t character)
@@ -107,12 +178,16 @@ static void uart_rx_handler(uint8_t character)
 	case 0x7F:
 		if (at_cmd_len > 0) {
 			at_cmd_len--;
+			/* Removing a quote changes whether the line is inside quotes */
+			if (at_buf[at_cmd_len] == '"') {
+				inside_quotes = !inside_quotes;
+			}
 		}
 		return;
 	}
 
-	/* Handle termination characters, if outside quotes. */
-	if ((!inside_quotes) && (character == '\r')) {
+	/* Handle the termination character */
+	if (is_line_end(character, inside_quotes, at_buf, at_cmd_len)) {
 		goto send;
 	}
 
@@ -152,11 +227,19 @@ send:
 
 	/* Send the command, if there is one to send */
 	if (at_buf[0]) {
-		/* Stop UART to protect at_buf */
-		uart_irq_rx_disable(uart_dev);
+		/* Protect at_buf until the command is processed */
 		at_buf_busy = true;
 		k_work_submit_to_queue(&at_host_work_q, &cmd_send_work);
 	}
+}
+
+/* Track whether dropped input stopped part-way through a line. Any carriage return ends a
+ * dropped line, also inside quotes: the host must not send a command while another is
+ * processing, so a dropped multi-line modem command is not supported.
+ */
+static void discard_char(uint8_t character)
+{
+	at_rx_discard_line = (character != '\r');
 }
 
 static void isr(const struct device *dev, void *user_data)
@@ -171,11 +254,23 @@ static void isr(const struct device *dev, void *user_data)
 		return;
 	}
 
-	/*
-	 * Check that we are not sending data (buffer must be preserved then),
-	 * and that a new character is available before handling each character
-	 */
-	while ((!at_buf_busy) && (uart_fifo_read(dev, &character, 1))) {
+	/* Read every available character, so none is left in the UART to join a later command */
+	while (uart_fifo_read(dev, &character, 1)) {
+		if (at_buf_busy) {
+			if (character == '\n') {
+				/* The optional line feed after the command's carriage return */
+				continue;
+			}
+			/* Only one command is processed at a time: drop input until it completes */
+			atomic_inc(&at_rx_dropped);
+			discard_char(character);
+			continue;
+		}
+		if (at_rx_discard_line) {
+			/* Drop the rest of a line that started while a command was processing */
+			discard_char(character);
+			continue;
+		}
 		uart_rx_handler(character);
 	}
 }
@@ -239,7 +334,18 @@ int modem_at_host_init(void)
 	return 0;
 }
 
-void hyperpulse_lib_unsolicited_at_response_app_handler(const char *const data)
+void modem_unsolicited_at_response_app_handler(const char *const data)
 {
 	write_uart_string(data);
+}
+
+// Runs on the library's thread, which has a small stack: keep the work here short.
+void modem_lib_error_app_handler(const hyperpulse_lib_error_t error)
+{
+	char urc[MODEM_AT_HOST_MERROR_URC_SIZE];
+
+	LOG_WRN("HyperPulse library error %d", (int)error);
+
+	snprintf(urc, sizeof(urc), MODEM_AT_HOST_MERROR_PREFIX "%d\r\n", (int)error);
+	write_uart_string(urc);
 }

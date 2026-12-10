@@ -1,0 +1,7 @@
+/*
+ * Copyright (c) 2026, Myriota Pty Ltd, All Rights Reserved
+ */
+
+&ant_switch {
+	status = "disabled";
+};

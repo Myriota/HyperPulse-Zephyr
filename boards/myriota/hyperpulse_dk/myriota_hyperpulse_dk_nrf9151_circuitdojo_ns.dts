@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025, Myriota Pty Ltd, All Rights Reserved
+ * Copyright (c) 2025-2026, Myriota Pty Ltd, All Rights Reserved
  */
 
 /dts-v1/;
@@ -14,5 +14,15 @@
 		zephyr,flash = &flash0;
 		zephyr,sram = &sram0_ns;
 		zephyr,code-partition = &slot0_ns_partition;
+	};
+
+	ant_switch: ant_switch0 {
+		compatible = "myriota,antenna_switch";
+		ctl-gpios = <&gpio0 16 GPIO_ACTIVE_HIGH>;
+		pwr-gpios = <&gpio0 15 GPIO_ACTIVE_HIGH>;
+	};
+
+	aliases {
+		antswitch = &ant_switch;
 	};
 };

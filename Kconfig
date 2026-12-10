@@ -8,6 +8,7 @@ config HYPERPULSE
     select ZMS_LOOKUP_CACHE
     select EVENTS
     select REBOOT
+    select ENTROPY_GENERATOR # The library uses sys_rand32_get()
     select POSIX_API
 
 if HYPERPULSE
@@ -49,6 +50,22 @@ if HYPERPULSE
     default 1280
     help
       Provide the minimum 1KB requested by kernel
+
+  choice HYPERPULSE_SAMPLE_DEFAULT_MODE
+      prompt "Default network mode of the sample applications"
+      default HYPERPULSE_SAMPLE_DEFAULT_MODE_NTN
+      help
+          Network mode the at_modem and demo sample applications start the
+          HyperPulse library in. The demo only uses it until a mode has been
+          saved from the shell.
+
+  config HYPERPULSE_SAMPLE_DEFAULT_MODE_NTN
+      bool "NTN only"
+
+  config HYPERPULSE_SAMPLE_DEFAULT_MODE_HYBRID
+      bool "Hybrid NTN and TN"
+
+  endchoice
 
 endif
 

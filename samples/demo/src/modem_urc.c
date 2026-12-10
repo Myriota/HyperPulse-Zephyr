@@ -1,5 +1,5 @@
 /****************************************************************
- * Copyright (c) 2025, Myriota Pty Ltd, All Rights Reserved
+ * Copyright (c) 2025-2026, Myriota Pty Ltd, All Rights Reserved
  * @file  modem_urc.c
  * @brief Handle unsolicited modem events (URCs)
  *
@@ -15,11 +15,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  *****************************************************************/
+#include <string.h>
+
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 
-#include "app_gnss.h"
+#include "location_service.h"
 #include "modem.h"
+#include "modem_urc.h"
 
 LOG_MODULE_REGISTER(modem_urc, LOG_LEVEL_INF);
 
@@ -28,32 +31,17 @@ typedef struct {
 	process_urc_response_handler handler; /// Function pointer to process the URC response.
 } process_urc_response_entry_t;
 
-// Handler to process Location URC Modem responses
-static void process_urc_location(const char *const response)
-{
-	// Hold the location info from the location response.
-	modem_location_info_t location = {0};
-
-	int err = modem_parse_location_response(response, &location);
-	if (err == 0) {
-		// Deliver parsed location to app_gnss via API
-		if (app_gnss_push_location_to_queue(&location) != 0) {
-			LOG_DBG("Failed to push location info to queue");
-		}
-	} else {
-		LOG_ERR("Failed to parse location URC modem response (%d)", err);
-	}
-	return;
-}
-
 // Handler to process Message Received URC Modem responses.
 static void process_urc_message_received(const char *const response)
 {
 	// The size of an incomimg downlink message size.
 	uint32_t downlink_message_size = 0;
 
-	// Buffer to store an incoming downlink message in hexadecimal format.
-	char downlink_message_hex[MODEM_DOWNLINK_MSG_HEX_SIZE] = {0};
+	// Buffer to store an incoming downlink message in hexadecimal format. Static so as not to
+	// take up stack on the notifying thread.
+	static char downlink_message_hex[MODEM_DOWNLINK_MSG_HEX_SIZE + 1];
+
+	memset(downlink_message_hex, 0, sizeof(downlink_message_hex));
 
 	int err =
 		modem_get_downlink_message(response, downlink_message_hex, &downlink_message_size);
@@ -66,16 +54,33 @@ static void process_urc_message_received(const char *const response)
 	return;
 }
 
+// Handler to process uplink message outcome (#MSENT) URC Modem responses.
+// Runs on the library's AT host thread: keep it short.
+static void process_urc_message_sent(const char *const response)
+{
+	uint32_t msg_id = 0;
+	modem_sent_result_t result = MODEM_SENT_RESULT_SENT;
+
+	int err = modem_parse_sent_notification(response, &msg_id, &result);
+	if (err == 0) {
+		LOG_INF("Uplink msg_id %u: %s", msg_id, modem_sent_result_str(result));
+	} else {
+		LOG_ERR("Failed to parse message sent URC modem response (%d)", err);
+	}
+	return;
+}
+
 // Lookup table for processing URC Modem responses.
 const process_urc_response_entry_t urc_response_handlers[] = {
-	{"#MLOCATION:", process_urc_location},
+	{"#MLOCATION:", location_service_handle_notification},
 	{"#MRECV:", process_urc_message_received},
+	{"#MSENT:", process_urc_message_sent},
 };
 
 #define URC_HANDLERS_TABLE_SIZE (sizeof(urc_response_handlers) / sizeof(urc_response_handlers[0]))
 
 // APP handler to process URC Modem responses is defined by the Application.
-void hyperpulse_lib_unsolicited_at_response_app_handler(const char *const response)
+void modem_unsolicited_at_response_app_handler(const char *const response)
 {
 	for (int i = 0; i < URC_HANDLERS_TABLE_SIZE; i++) {
 		int type_str_len = strlen(urc_response_handlers[i].type_str);

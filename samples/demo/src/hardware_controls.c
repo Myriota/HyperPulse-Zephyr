@@ -1,5 +1,5 @@
 /****************************************************************
- * Copyright (c) 2025, Myriota Pty Ltd, All Rights Reserved
+ * Copyright (c) 2025-2026, Myriota Pty Ltd, All Rights Reserved
  * @file  hardware_controls.c
  * @brief Interface for hardware control.
  *
@@ -42,18 +42,18 @@
 #include <zephyr/drivers/led.h>
 #endif
 
-#if IS_ENABLED(CONFIG_REGULATOR_NPM1300)
-#include <zephyr/drivers/mfd/npm1300.h>
+#if IS_ENABLED(CONFIG_REGULATOR_NPM13XX)
+#include <zephyr/drivers/mfd/npm13xx.h>
 
 // Addresses
-#define NPM1300_BUCK_BASE          0x04U
-#define NPM1300_BUCK_OFFSET_EN_CLR 0x01U
-#define NPM1300_BUCK_BUCKCTRL0     0x15U
-#define NPM1300_BUCK_STATUS        0x34U
+#define NPM13XX_BUCK_BASE          0x04U
+#define NPM13XX_BUCK_OFFSET_EN_CLR 0x01U
+#define NPM13XX_BUCK_BUCKCTRL0     0x15U
+#define NPM13XX_BUCK_STATUS        0x34U
 
 // Bits
-#define NPM1300_BUCK2_MODE_BIT    BIT(0)
-#define NPM1300_BUCK2_PULLDOWN_EN BIT(3)
+#define NPM13XX_BUCK2_MODE_BIT    BIT(0)
+#define NPM13XX_BUCK2_PULLDOWN_EN BIT(3)
 #endif
 
 LOG_MODULE_REGISTER(hw_ctrl, LOG_LEVEL_INF);
@@ -172,7 +172,7 @@ static int console_set_mode(bool enable)
 
 #if DT_NODE_EXISTS(DT_NODELABEL(npm1300_buck2)) && DT_NODE_EXISTS(DT_NODELABEL(npm1300_pmic))
 
-#define USB_CONN_TASK_STACK_SIZE 500
+#define USB_CONN_TASK_STACK_SIZE 1024
 #define USB_CONN_TASK_PRIORITY   5
 
 K_THREAD_STACK_DEFINE(usb_conn_stack_area, USB_CONN_TASK_STACK_SIZE);
@@ -201,8 +201,8 @@ static int buck2_set_mode(bool enabled)
 			return err;
 		}
 
-		err = mfd_npm1300_reg_update(pmic, NPM1300_BUCK_BASE, NPM1300_BUCK_BUCKCTRL0, 0,
-					     NPM1300_BUCK2_PULLDOWN_EN);
+		err = mfd_npm13xx_reg_update(pmic, NPM13XX_BUCK_BASE, NPM13XX_BUCK_BUCKCTRL0, 0,
+					     NPM13XX_BUCK2_PULLDOWN_EN);
 		if (err < 0) {
 			LOG_ERR("Failed to set buck2 pulldown. Err: %d", err);
 			return err;
@@ -213,8 +213,8 @@ static int buck2_set_mode(bool enabled)
 			LOG_ERR("Failed to disable buck2: %d", err);
 			return err;
 		}
-		err = mfd_npm1300_reg_update(pmic, NPM1300_BUCK_BASE, NPM1300_BUCK_BUCKCTRL0,
-					     NPM1300_BUCK2_PULLDOWN_EN, NPM1300_BUCK2_PULLDOWN_EN);
+		err = mfd_npm13xx_reg_update(pmic, NPM13XX_BUCK_BASE, NPM13XX_BUCK_BUCKCTRL0,
+					     NPM13XX_BUCK2_PULLDOWN_EN, NPM13XX_BUCK2_PULLDOWN_EN);
 		if (err < 0) {
 			LOG_ERR("Failed to set buck2 pulldown. Err: %d", err);
 			return err;
@@ -249,11 +249,11 @@ static void usb_connection_task(void *, void *, void *)
 static void usb_connection_callback(const struct device *dev, struct gpio_callback *cb,
 				    uint32_t pins)
 {
-	if (pins & BIT(NPM1300_EVENT_VBUS_DETECTED)) {
+	if (pins & BIT(NPM13XX_EVENT_VBUS_DETECTED)) {
 		vbus_connected = true;
 		k_sem_give(&usb_detect_sem);
 	}
-	if (pins & BIT(NPM1300_EVENT_VBUS_REMOVED)) {
+	if (pins & BIT(NPM13XX_EVENT_VBUS_REMOVED)) {
 		vbus_connected = false;
 		k_sem_give(&usb_detect_sem);
 	}
@@ -312,10 +312,10 @@ void hardware_control_init(void)
 	// Setup callback for PMIC events
 	static struct gpio_callback usb_cb;
 	gpio_init_callback(&usb_cb, usb_connection_callback,
-			   BIT(NPM1300_EVENT_VBUS_DETECTED) | BIT(NPM1300_EVENT_VBUS_REMOVED));
+			   BIT(NPM13XX_EVENT_VBUS_DETECTED) | BIT(NPM13XX_EVENT_VBUS_REMOVED));
 
 	static const struct device *const pmic = DEVICE_DT_GET(DT_NODELABEL(npm1300_pmic));
-	mfd_npm1300_add_callback(pmic, &usb_cb);
+	mfd_npm13xx_add_callback(pmic, &usb_cb);
 
 	// Initialise vbus detection status
 	static const struct device *const charger = DEVICE_DT_GET(DT_NODELABEL(npm1300_charger));

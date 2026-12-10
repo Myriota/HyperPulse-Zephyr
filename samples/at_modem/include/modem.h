@@ -1,5 +1,5 @@
 /****************************************************************
- * Copyright (c) 2025, Myriota Pty Ltd, All Rights Reserved
+ * Copyright (c) 2025-2026, Myriota Pty Ltd, All Rights Reserved
  * @file  modem.h
  * @brief Helper functions for interacting with the HyperPulse library.
  *
@@ -29,7 +29,8 @@
 /**
  * @brief Enable downlink message notifications.
  * Downlink messages are received as Unsolicited Response Code (URC)
- * and can be retrieved through \p hyperpulse_lib_unsolicited_at_response_app_handler
+ * and can be retrieved through the notification callback registered with
+ * \p hyperpulse_lib_register_callbacks
  * @return 0 on success, negative on failure
  */
 int32_t modem_enable_downlink_message_notification(void);

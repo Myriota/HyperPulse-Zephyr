@@ -1,0 +1,18 @@
+description: |
+  Two-way antenna switch between the terrestrial and satellite (NTN/GNSS) paths.
+  The HyperPulse library drives the switch itself.
+compatible: "myriota,antenna_switch"
+
+properties:
+  ctl-gpios:
+    type: phandle-array
+    required: true
+    description: |
+      GPIO pin for antenna path control. Active selects the NTN/GNSS path, inactive the TN path.
+      Use GPIO_ACTIVE_LOW if the board selects NTN/GNSS with the pin driven low.
+
+  pwr-gpios:
+    type: phandle-array
+    description: |
+      Optional GPIO pin for antenna switch power. Active powers the switch.
+      Use GPIO_ACTIVE_LOW if the board powers the switch with the pin driven low.

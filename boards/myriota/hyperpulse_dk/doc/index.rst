@@ -44,6 +44,16 @@ Hardware
    :align: center
    :alt: HyperPulse DK Features
 
+Board revisions
+===============
+
+The supported revisions and the default are listed in ``board.yml``. To build for
+a revision other than the default, add it to the board name, for example
+``myriota_hyperpulse_dk@<revision>/nrf9151/circuitdojo_ns``.
+
+If you have a HyperPulse DK revision 01 or 02, please contact Myriota support for
+a replacement board.
+
 Connections and IOs
 ===================
 
@@ -58,10 +68,10 @@ hundreds of plug-and-play click boards for rapid sensor and interface expansion.
 
 This enables easy integration of peripherals such as:
 
-* Temperature sensors  
-* Motion sensors  
-* GNSS modules  
-* Air quality sensors  
+* Temperature sensors
+* Motion sensors
+* GNSS modules
+* Air quality sensors
 * And many more
 
 Gravity Connector
@@ -72,10 +82,10 @@ use of numerous plug-and-play modules from the DF Robot Gravity ecosystem.
 
 Gravity sensors include:
 
-* Analog sensors (light, soil moisture, temperature, etc.)  
-* I2C digital sensors  
-* Environmental modules  
-* Simple UI components (buttons, LEDs, buzzers)  
+* Analog sensors (light, soil moisture, temperature, etc.)
+* I2C digital sensors
+* Environmental modules
+* Simple UI components (buttons, LEDs, buzzers)
 
 Gravity connectors offer polarity-protected, beginner-friendly interfacing.
 
@@ -87,10 +97,10 @@ Qwiic STEMMA-QT ecosystem of I2C sensors and peripherals.
 
 Features include:
 
-* 4-pin JST-SH I²C interface  
-* Daisy-chainable modules  
-* Wide range of supported sensors  
-* No soldering required  
+* 4-pin JST-SH I²C interface
+* Daisy-chainable modules
+* Wide range of supported sensors
+* No soldering required
 
 This makes it easy to prototype with I2C sensors such as temperature, IMU,
 pressure, air-quality, and GNSS accessory modules.
@@ -98,9 +108,9 @@ pressure, air-quality, and GNSS accessory modules.
 Power and Control
 -----------------
 
-* **On/Off Switch** – Controls system power  
+* **On/Off Switch** – Controls system power
 * **Reset Button** – Resets the nRF9151 Feather board
-* **Battery Connector** – Standard 2-pin Li-ion/Li-Po input  
+* **Battery Connector** – Standard 2-pin Li-ion/Li-Po input
 
 Antenna Ports
 -------------
@@ -109,8 +119,13 @@ Antenna Ports
    :align: center
    :alt: HyperPulse DK Antenna Ports
 
-* **NTN Antenna Port** – Optimized for NTN satellite connectivity  
-* **GNSS Antenna Port** – Suitable for both active and passive GNSS antennas  
+* **NTN Antenna Port** – Optimized for NTN satellite connectivity
+* **GNSS Antenna Port** – Suitable for both active and passive GNSS antennas
+
+From revision 5, an RF switch routes the modem between the terrestrial (TN) path and the NTN/GNSS
+path. P0.16 controls the path (high selects NTN/GNSS) and P0.15 powers the switch.
+The board devicetree describes the switch with the ``antswitch`` alias, and the
+HyperPulse library drives it, so applications do not toggle these pins.
 
 Expansion Header
 ----------------
@@ -121,6 +136,6 @@ nRF9151 Feather, including:
 * Digital Input/Output
 * Analog input
 * I2C
-* SPI  
-* UART  
-* Ground and supply rails  
+* SPI
+* UART
+* Ground and supply rails

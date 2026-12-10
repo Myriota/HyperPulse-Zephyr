@@ -1,4 +1,4 @@
-# Copyright (c) 2024-2025, Myriota Pty Ltd, All Rights Reserved
+# Copyright (c) 2024-2026, Myriota Pty Ltd, All Rights Reserved
 
 # This is a work around ncs_add_partition_manager_config() behavior Without this, we have to modify
 # the partition manager subsystem to add a custom partition. See discussion here:
@@ -23,6 +23,10 @@ zephyr_library()
 zephyr_library_sources(src/app_config.c src/app_partition.c)
 
 zephyr_library_import(libhyperpulse ${CMAKE_CURRENT_SOURCE_DIR}/archive/nrf9151_lib.a)
+
+# Warn when the application's Zephyr or nRF Connect SDK version or commit differs from the one the
+# HyperPulse library was built with.
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/hyperpulse_lib_build_env.cmake)
 
 zephyr_include_directories(include)
 

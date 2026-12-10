@@ -1,5 +1,5 @@
 /****************************************************************
- * Copyright (c) 2025, Myriota Pty Ltd, All Rights Reserved
+ * Copyright (c) 2025-2026, Myriota Pty Ltd, All Rights Reserved
  * @file  configuration.h
  * @brief Application configuration interface
  *
@@ -20,6 +20,8 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+
+#include "hyperpulse_lib.h"
 
 /**
  * @defgroup app_config Application Configuration API
@@ -49,6 +51,16 @@ uint32_t config_get_uplink_message_period(void);
  * @return true if GNSS fix is enabled, false otherwise.
  */
 bool config_get_enable_gnss_state(void);
+
+/**
+ * @brief Get the configured HyperPulse library network mode.
+ *
+ * Defaults to the mode chosen by HYPERPULSE_SAMPLE_DEFAULT_MODE (NTN unless hybrid is selected)
+ * when no mode has been saved.
+ *
+ * @return Network mode to initialise the HyperPulse library with.
+ */
+hyperpulse_lib_mode_t config_get_network_mode(void);
 
 /** @} */ // end of app_config
 
